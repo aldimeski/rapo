@@ -29,6 +29,7 @@
           <q-tab name="post" label="Post" :icon="form.def.post.on ? 'fas fa-check-circle' : 'fas fa-circle-notch'" />
           <q-tab name="schedule" label="Schedule" :icon="form.scheduleOn ? 'fas fa-clock' : 'fas fa-circle-notch'" />
           <q-tab v-if="!isNew" name="versions" :label="`Versions (${version})`" icon="fas fa-history" />
+          <q-tab v-if="!isNew" name="runs" label="Run history" icon="fas fa-list-alt" />
         </q-tabs>
 
         <q-separator />
@@ -36,6 +37,10 @@
         <q-banner v-if="!editorWritable" dense class="bg-blue-grey-1 text-blue-grey-10">
           <template #avatar><q-icon name="fas fa-eye" size="16px" /></template>
           Read only: your token can view jobs but not change them.
+        </q-banner>
+        <q-banner v-if="isNew && cloneOf" dense class="bg-blue-1 text-blue-10">
+          <template #avatar><q-icon name="fas fa-clone" size="16px" /></template>
+          A copy of {{ cloneOf }}, not saved yet. It starts switched off, with the same schedule: switch it on on the General tab. Its secret values are taken from {{ cloneOf }} when it is saved.
         </q-banner>
         <q-banner v-else-if="usesSql && !canFreeSql" dense class="bg-amber-1 text-amber-10">
           <template #avatar><q-icon name="fas fa-exclamation-triangle" size="16px" color="amber-8" /></template>
@@ -219,6 +224,11 @@
                 </div>
               </div>
             </q-tab-panel>
+
+            <!-- Run history: open to a token that can only view, like the rest of the page outside the form. -->
+            <q-tab-panel v-if="!isNew" name="runs" class="editor-panel-open q-pa-none">
+              <job-runs-view v-model:hide-unmet="runsHideUnmet" :name="originalName" :live="tab === 'runs'" toolbar class="runs-panel" />
+            </q-tab-panel>
           </q-tab-panels>
 
           <div class="editor-actions row items-center q-gutter-sm q-px-lg q-py-sm">
@@ -249,6 +259,7 @@
 <script>
 import EditorSkeleton from "./EditorSkeleton.vue";
 import ConditionEditor from "./ConditionEditor.vue";
+import JobRunsView from "./JobRunsView.vue";
 import JobTaskEditor from "./JobTaskEditor.vue";
 import LoadErrorNotice from "./LoadErrorNotice.vue";
 import ScheduleEditBox from "./ScheduleEditBox.vue";
@@ -273,7 +284,7 @@ function emptyForm(catalogue) {
 // changes, and Ctrl+S applies.
 export default {
   mixins: [editorGuard],
-  components: { ConditionEditor, EditorSkeleton, JobTaskEditor, LoadErrorNotice, ScheduleEditBox },
+  components: { ConditionEditor, EditorSkeleton, JobRunsView, JobTaskEditor, LoadErrorNotice, ScheduleEditBox },
   // The code boxes of a token that may not edit jobs are read only.
   provide() {
     return { editorReadonly: () => !this.$can("jobs", "edit") };
@@ -290,6 +301,8 @@ export default {
       savedJson: "",
       // The name the job has in the database; the form's name differs from it when the job is to be renamed.
       originalName: "",
+      // The job a new one is a copy of (Clone job), until it is saved.
+      cloneOf: null,
       // The workflows that have the job as a step.
       workflows: [],
       // What starts the main task of the job outside rapo (the last scan of the crontab or the Task Scheduler).
@@ -298,6 +311,8 @@ export default {
       version: 0,
       versions: null,
       versionsError: null,
+      // The filter of the Run history tab.
+      runsHideUnmet: false,
       pickedVersion: null,
       saving: false,
       checking: false,
@@ -383,6 +398,11 @@ export default {
     async initialLoad() {
       try {
         this.catalogue = await api("get-job-catalogue", { loadingBar: false });
+        if (this.isNew && this.$route.query.clone) {
+          this.loadClone(await api("get-job", { params: { name: this.$route.query.clone } }));
+          this.ready = true;
+          return;
+        }
         if (this.isNew) {
           this.form = emptyForm(this.catalogue);
           this.savedJson = JSON.stringify(this.form);
@@ -422,7 +442,22 @@ export default {
       this.workflows = job.workflows || [];
       this.external = job.external || [];
       this.shown = {};
+      this.cloneOf = null;
       this.savedJson = JSON.stringify(this.form);
+    },
+    // A new job as a copy of another (Clone job): everything but the name, which gets _CLONE, and the status, off so
+    // that the copy does not run on the schedule of the original. It has never been saved, so it is unsaved at once.
+    // Its secret values stay hidden; the server takes them from the original when the copy is saved (clone_from).
+    loadClone(job) {
+      this.loadJob(job);
+      this.form.name = `${job.job_name}_CLONE`;
+      this.form.status = "N";
+      this.originalName = "";
+      this.version = 0;
+      this.workflows = [];
+      this.external = [];
+      this.cloneOf = job.job_name;
+      this.savedJson = "";
     },
     // A parameter that stops being secret must not keep the hidden value: it was never known here.
     secretChanged(parameter) {
@@ -439,6 +474,7 @@ export default {
         notify_email: this.form.notify_email,
         status: this.form.status,
         schedule: this.form.scheduleOn ? scheduleToUnits(this.form.schedule) : null,
+        ...(this.isNew && this.cloneOf ? { clone_from: this.cloneOf } : {}),
       };
     },
     // What can be seen without the server; a complaint switches to the tab it is about.
@@ -633,6 +669,11 @@ export default {
 :deep(.mono) {
   font-family: var(--rapo-font-mono);
   font-size: 13px;
+}
+/* The runs fill the height left below the tabs, with a floor for a short window. */
+.runs-panel {
+  height: calc(100vh - 360px);
+  min-height: 420px;
 }
 .version-json {
   margin: 0;

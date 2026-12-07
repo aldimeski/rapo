@@ -631,6 +631,20 @@ class SecretsTests(unittest.TestCase):
         masked = definition.mask_secrets(self.definition())
         self.assertNotIn('hunter2', json.dumps(masked))
 
+    def test_a_clone_takes_the_secrets_of_the_job_it_was_cloned_from(self):
+        # save-job with clone_from: the new job's masked values come from the
+        # job it is a copy of, a renamed or changed secret does not.
+        source = self.definition()
+        sent = definition.mask_secrets(source)
+        sent['parameters'].append({'name': 'token', 'value': definition.MASK,
+                                   'secret': True})
+        with self.assertRaises(definition.DefinitionError):
+            definition.restore_secrets(sent, source)
+        sent['parameters'].pop()
+        clone = definition.restore_secrets(sent, source)
+        self.assertEqual(clone['parameters'][0]['value'], 'hunter2')
+        self.assertEqual(source['parameters'][0]['value'], 'hunter2')
+
 
 class UsesSqlTests(unittest.TestCase):
     def check(self, **parts):

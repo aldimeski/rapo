@@ -676,6 +676,45 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(store.exists('d'), [])
         self.assertEqual(store.read_schedules(), {})
 
+    def test_rename_a_file_takes_schedule_runs_and_log(self):
+        store.write('old', self.TEXT, store.FILE, create=True)
+        store.write_schedule('old', '{"min": "/5"}', True)
+        run_id = store.add_run('old', 'manual')
+        store.update_run(run_id, status=store.DONE)
+        store.add_log_lines(run_id, 'old', [(1765000000, 'INFO', 'line')],
+                            100)
+        self.assertEqual(store.rename('old', 'new'), 'new')
+        self.assertFalse(os.path.exists(os.path.join(self.folder,
+                                                     'old.param')))
+        self.assertEqual(store.read('new'), (self.TEXT, store.FILE))
+        self.assertEqual(list(store.read_schedules()), ['new'])
+        self.assertEqual(store.read_runs('new')[0]['run_id'], run_id)
+        self.assertEqual(store.read_runs('old'), [])
+        self.assertEqual(_count_log('new'), 1)
+        self.assertEqual(_count_log('old'), 0)
+
+    def test_rename_in_the_database_keeps_the_description(self):
+        store.write('base', self.TEXT, store.DATABASE, note='Nightly',
+                    create=True)
+        store.rename('base', 'base-2')
+        self.assertEqual(store.exists('base'), [])
+        self.assertEqual(store.read('base-2'), (self.TEXT, store.DATABASE))
+        self.assertEqual(store.description('base-2'), 'Nightly')
+
+    def test_rename_refuses_a_taken_name_a_missing_param_and_a_run(self):
+        store.write('a', self.TEXT, store.FILE, create=True)
+        store.write('b', self.TEXT, store.DATABASE, create=True)
+        for old, new, status in (('a', 'b', 409), ('nope', 'c', 404),
+                                 ('a', 'bad name', 400)):
+            with self.assertRaises(store.StoreError, msg=(old, new)) as raised:
+                store.rename(old, new)
+            self.assertEqual(raised.exception.status, status)
+        store.add_run('a', 'manual')
+        with self.assertRaises(store.StoreError) as raised:
+            store.rename('a', 'c')
+        self.assertEqual(raised.exception.status, 409)
+        self.assertEqual(store.exists('a'), [store.FILE])
+
     def test_runs(self):
         run_id = store.add_run('r', 'manual', requested_by='me')
         store.update_run(run_id, status=store.DONE, transferred=2, failed=0,

@@ -27,6 +27,7 @@
           <q-tab name="condition" label="Condition" :icon="form.def.condition.on ? 'fas fa-check-circle' : 'fas fa-circle-notch'" />
           <q-tab name="schedule" label="Schedule" :icon="form.scheduleOn ? 'fas fa-clock' : 'fas fa-circle-notch'" />
           <q-tab v-if="!isNew" name="versions" :label="`Versions (${version})`" icon="fas fa-history" />
+          <q-tab v-if="!isNew" name="runs" label="Run history" icon="fas fa-list-alt" />
         </q-tabs>
 
         <q-separator />
@@ -235,6 +236,11 @@
                 </div>
               </div>
             </q-tab-panel>
+
+            <!-- Run history: open to a token that can only view, like the rest of the page outside the form. -->
+            <q-tab-panel v-if="!isNew" name="runs" class="editor-panel-open q-pa-none">
+              <workflow-runs-view v-model:hide-unmet="runsHideUnmet" :name="name" :live="tab === 'runs'" toolbar class="runs-panel" />
+            </q-tab-panel>
           </q-tab-panels>
 
           <div class="editor-actions row items-center q-gutter-sm q-px-lg q-py-sm">
@@ -267,6 +273,7 @@ import ConditionEditor from "./ConditionEditor.vue";
 import EditorSkeleton from "./EditorSkeleton.vue";
 import LoadErrorNotice from "./LoadErrorNotice.vue";
 import ScheduleEditBox from "./ScheduleEditBox.vue";
+import WorkflowRunsView from "./WorkflowRunsView.vue";
 import { api, notifyError } from "../api";
 import { jobType } from "../constants";
 import editorGuard from "../mixins/editorGuard";
@@ -286,7 +293,7 @@ function emptyForm() {
 // editors it keeps what was loaded to know what changed, asks before leaving unsaved changes, and Ctrl+S applies.
 export default {
   mixins: [editorGuard],
-  components: { ConditionEditor, EditorSkeleton, LoadErrorNotice, ScheduleEditBox },
+  components: { ConditionEditor, EditorSkeleton, LoadErrorNotice, ScheduleEditBox, WorkflowRunsView },
   props: ["name"],
   data() {
     return {
@@ -303,6 +310,8 @@ export default {
       version: 0,
       versions: null,
       versionsError: null,
+      // The filter of the Run history tab.
+      runsHideUnmet: false,
       pickedVersion: null,
       saving: false,
       checking: false,
@@ -613,6 +622,11 @@ export default {
 }
 .step-number {
   font-size: 13px;
+}
+/* The runs fill the height left below the tabs, with a floor for a short window. */
+.runs-panel {
+  height: calc(100vh - 360px);
+  min-height: 420px;
 }
 .version-json {
   margin: 0;

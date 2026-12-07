@@ -6,6 +6,18 @@ The full notes and upgrade steps of each release are in `migrations/<version>/` 
 
 ---
 
+## v0.8.7.6 — 2026-12-07
+
+No schema change, no new option of `rapo.ini`; a new API route `rename-transfer` (`migrations/v0.8.7.6/README.md`).
+
+- **Editor page of a transfer param**: a click on the name opens it, with the tabs *General* (name, file or database, description), one tab for each part of the param (*Source*, *SFTP*, *Filter*, *Checks*, *Compression*, *Archive*, *Log*, *Notification*), *Text*, *Schedule* and *Run history*; a param is **renamed** there, its schedule, runs, groups and the jobs and workflows that name it following, and **moved** between a file and the database ([docs/transfer.md](transfer.md#the-param-editor)).
+- **Clone job** and **Clone transfer** in the row menus: a new job or param as a copy of one, the name with `_CLONE`, switched off (its schedule copied but not started); the secrets of a job are copied on the server (`save-job` `clone_from`).
+- **Run history tab** in the editors of a job and of a workflow: the runs, latest first, with the log (and for a workflow the steps) of the one picked, reloaded while the tab is open ([docs/jobs.md](jobs.md#what-a-job-is-made-of)).
+- **Steps one below the other**: the *Steps* column of the *Workflows* tab lists the jobs of a workflow one per line, numbered in the order they run.
+- **Fix**: the dialog with the runs of every job is titled *Runs of every job*.
+
+---
+
 ## v0.8.7.5 — 2026-11-21
 
 Everything after v0.8.7 in one release; it replaces v0.8.8, v0.8.9, v0.9.0, v0.10.0, v0.11.0 and v0.12.0, which are withdrawn.

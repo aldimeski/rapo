@@ -44,11 +44,10 @@
           </td>
           <td class="steps-cell">
             <span v-if="!row.steps.length" class="text-deep-orange-9"><q-icon name="fas fa-exclamation-circle" class="q-mr-xs" />No steps: add a job</span>
-            <template v-else>
-              <span v-for="(job, index) in row.steps" :key="job" class="text-no-wrap">
-                <q-icon v-if="index" name="fas fa-chevron-right" size="9px" color="blue-grey-4" class="q-mx-xs" /><span class="step-name">{{ job }}</span>
-              </span>
-            </template>
+            <!-- One step a line, in the order they run. -->
+            <ol v-else class="step-list">
+              <li v-for="job in row.steps" :key="job" class="step-name text-no-wrap">{{ job }}</li>
+            </ol>
             <div v-if="row.waits_for && row.waits_for.length" class="text-grey-7 text-caption">
               <q-icon name="fas fa-hourglass-half" size="10px" class="q-mr-xs" />Waits for {{ row.waits_for.map((target) => `${target.type} ${target.name}`).join(", ") }}
               <q-tooltip><div v-for="target in row.waits_for" :key="target.type + target.name">{{ targetText(target) }}</div></q-tooltip>
@@ -255,9 +254,17 @@ export default {
 .steps-cell {
   min-width: 260px;
 }
+.step-list {
+  margin: 0;
+  padding-left: 2.2em;
+}
 .step-name {
   font-family: var(--rapo-font-mono);
   font-size: 12px;
+  line-height: 18px;
+}
+.step-name::marker {
+  color: var(--rapo-muted);
 }
 .schedule-cell {
   min-width: 200px;

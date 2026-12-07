@@ -109,10 +109,15 @@ class GroupCase(unittest.TestCase):
         """Get the run once it has ended and the manager is done with it
         (its mail is written)."""
         end = time.time() + seconds
+        row = None
         while time.time() < end:
+            # The manager lets go of the run after its last write (the
+            # mail), so the row is read only after that: read first, it could
+            # be the one from before the mail.
+            done = not any(item.run_id == run_id
+                           for item in list(self.groups.runs))
             row = store.read_run(run_id)
-            if row['status'] not in store.ACTIVE and not any(
-                    item.run_id == run_id for item in self.groups.runs):
+            if done and row['status'] not in store.ACTIVE:
                 return row
             time.sleep(0.02)
         self.fail(f'The run {run_id} did not end: {row}')
@@ -184,6 +189,16 @@ class StoreTests_(GroupCase):
         self.assertEqual(store.read_group('one')['members'], ['a', 'c'])
         self.assertEqual(store.read_group('solo')['status'], 'N')
         self.assertEqual(store.remove_param('b'), [])
+
+    def test_a_renamed_transfer_keeps_its_place_and_its_steps(self):
+        self.save('one', ('a', 'b', 'c'))
+        run_id = store.add_run(store.read_group('one'), store.MANUAL)
+        self.assertEqual(store.rename_param('b', 'bee'), ['one'])
+        self.assertEqual(store.read_group('one')['members'], ['a', 'bee', 'c'])
+        self.assertEqual([step['param_name'] for step
+                          in store.read_run(run_id)['steps']],
+                         ['a', 'bee', 'c'])
+        self.assertEqual(store.rename_param('nope', 'x'), [])
 
     def test_delete_is_refused_while_a_run_is_active(self):
         group = self.save()

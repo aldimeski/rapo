@@ -1421,7 +1421,9 @@ have (`LogDatabase`); `ignored_when` is `[parameter, value]` while which the par
 
 #### `GET /api/get-transfer`
 `name` - the `text` of a param, its `source`, its `description` (database params) and its `schedule` in rapo
-(`{config, enabled}` or null).
+(`{config, enabled}` or null). What names it: `groups` (`[{group_name, position}]`), `jobs` (that run it in a TRANSFER
+task), `waiting_jobs` and `waiting_workflows` (whose condition *Run status* waits for it) and `crontab` (`[{cron,
+command, script, user}]`, the entries that start it). A part whose tables are missing is empty.
 
 #### `POST /api/validate-transfer`
 Body `{text, now}`: checks the text of a param without saving it and answers what the date tokens of `FileMask` and
@@ -1441,6 +1443,15 @@ moved to a file loses `LogDatabase`.
 #### `POST /api/move-transfer`
 `name`, `target` (`file` or `db`), `confirm` (false): moves a param, keeping its schedule. `409` while the move has
 warnings (see `check-move-transfer`) and `confirm` is not true.
+
+#### `POST /api/rename-transfer`
+`name`, `new_name`, `confirm` (false): calls a param another name where it is kept (its file or its row). Its schedule,
+runs and log lines go with it, and so do the groups it is a step of and the steps of their runs. The jobs that run it and
+the jobs and workflows whose condition waits for it are changed too, a new version of each: while there are any the
+rename is refused (`409`, the message names them) until `confirm` is true. Refused (`409`) as well: a param the crontab
+starts (the crontab and its scripts name its file, and rapo does not change them), a transfer that runs or waits (or a
+group run that has it), and a name in use. The answer is `{param_name, groups, jobs, workflows}`, the names changed.
+Needs *Datasources: Edit*.
 
 #### `DELETE /api/delete-transfer`
 `name`, `confirm` (false): deletes a param (its file or its row) and its schedule; the history of its runs stays. `409` while
@@ -1563,6 +1574,8 @@ Body `{name, definition, description, notify_email, status, schedule, create}`: 
 is changed by `rename-job`). `description`, `notify_email` (addresses separated by `,` or `;`), `status` and `schedule` (the units
 of `save-job-schedule`, `null` for none) stay as they were when not given; `create` refuses an existing name (`409`). The definition is validated as `check-job` does, without the files
 having to exist yet. A change of the definition makes a new version. Answers the job.
+`clone_from` (with `create`): the name of the job the new one is a copy of (*Clone job*); a secret value sent back as
+`********` is taken from that job, for a secret parameter of the same name, so it never passes through the browser.
 
 #### `POST /api/rename-job`
 `name`, `new_name`, `confirm` (false): calls a job another name. The runs of the job go with it, and so do the targets of

@@ -70,7 +70,12 @@ Besides the parts a job has a name, a description, an on/off switch, a schedule,
   go side by side.
 
 Every save of the definition or the schedule is a **version**; the *Versions* tab shows them and loads an older one into
-the editor, to be saved as a new version. A job can be **renamed** in the editor (the *Name* field, saved with the rest). Its runs keep their history under the new
+the editor, to be saved as a new version. The *Run history* tab of a saved job lists its runs, latest first, with the log
+of the one picked, as the *Run history* item of its menu on the *Jobs* tab does; it reloads while it is open, and a run
+still going can be canceled there. *Clone job* in the menu of a job opens a new job that is a copy of it: the same
+parts, parameters, description, address, timeout, overlap and schedule, the name with `_CLONE` added, and switched
+**off**, so that it does not run on the schedule of the original. It is saved only with *Save* or *Apply*; its secret
+values are taken from the original then, on the server. A job can be **renamed** in the editor (the *Name* field, saved with the rest). Its runs keep their history under the new
 name, and the steps and conditions of the workflows and the conditions of the other jobs that name it are changed too
 (a new version of each workflow); the editor asks first when the job is a step of workflows. A job that is running or
 waiting, or a step of a workflow that is, can not be renamed, and neither to a name that is in use.
@@ -186,7 +191,9 @@ param that is also scheduled on the *Transfers* tab would run twice, so use one 
 
 A **workflow** is a named list of jobs run **one after another**: when a step ends, the next one starts. It has its own tab
 on the *Jobs* page (*Workflows*), its own editor, and its own schedule, run history and failure mail. There is no
-branching and there are no parallel steps.
+branching and there are no parallel steps. The list shows the steps of each workflow one below the other, numbered in
+the order they run; the *Run history* tab of the editor shows the runs of the workflow with the steps and the logs of the
+one picked.
 
 | Part            | What it is                                                                                                  |
 |-----------------|-------------------------------------------------------------------------------------------------------------|

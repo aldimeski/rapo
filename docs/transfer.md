@@ -35,8 +35,14 @@ with the same list and a *Transfers* item in the menu.
 | Outside  | a param only the crontab knows (not in `param_dir`, not in the database): listed, but not editable  |
 
 A name is a file *or* a database row, never both: a param found in both places is flagged and refused until one of
-them is deleted. A new param is created in the place chosen in the *New transfer* dialog, and *Move to the database* /
-*Move to a file* in the row menu changes it later; the schedule stays with the name.
+them is deleted. A new param is created in the place chosen on the *General* tab of the editor; it is changed later on
+that tab (saving moves the param) or by *Move to the database* / *Move to a file* in the row menu, and the schedule
+stays with the name.
+
+A param can be **renamed** on the *General* tab of the editor. Its schedule, runs and log lines go with it, and so do
+the groups it is a step of; the jobs that run it and the jobs and workflows whose condition waits for it are changed too
+(a new version of each), after the editor asks. A param the crontab starts is not renamed (the crontab and its scripts
+name its file, and rapo does not change them), and neither is a transfer that runs or waits, nor to a name in use.
 
 Names have 1-128 letters, digits, dots, hyphens and underscores, and start with a letter or a digit. Kebab-case
 (`daily-report`) is the convention.
@@ -77,18 +83,35 @@ Optional: `SftpPort`, `SftpStrictHostKey`, `SizeCheckDelay`, `NotificationPort`.
 
 ## The param editor
 
-*New transfer* and *Edit param* show the parameters as a table of **Parameter** and **Value**, like the Configuration
-tab of Instance details. Hover a parameter name to read what it does (the descriptions of the table above).
+A click on the name of a param in the list (or *New transfer*, *Edit param*, *Schedule in rapo* and *Run history* in its
+menu) opens the editor of the param, a page with tabs, like the editor of a job:
+
+| Tab | What it holds |
+|---|---|
+| **General** | The name, where the param is kept (*File in param_dir* or *Database*), its description (database params), the parameters rapo does not know (a typo) so they can be removed, and what names the param: groups, jobs, workflows, the crontab |
+| **Source**, **SFTP**, **Filter**, **Checks**, **Compression**, **Archive**, **Log**, **Notification** | The parameters of that part as a table of **Parameter** and **Value**; the tab shows how many have a value |
+| **Text** | The `.param` text itself, with its comments |
+| **Schedule** | *Scheduled in rapo* and the schedule (see [Scheduling](#scheduling)) |
+| **Run history** | The runs of the saved param, latest first, with the log of the one picked; reloaded while the tab is open |
+
+Hover a parameter name to read what it does (the descriptions of the table above).
 
 * A new param lists every parameter with its default. `-` hides a parameter, so it is not written to the param;
   `InputDir`, `OutputDir` and `FileMask` (marked `*`) are required and have no `-`.
-* An existing param lists only the parameters that have a value. *Add a parameter* at the bottom lists the ones that
-  are not shown, with their descriptions, and adds the chosen one with its default.
-* Saving from the table changes only the lines of the parameters you changed, adds new ones at the end and drops the
-  hidden ones; comments and blank lines stay. A parameter rapo does not know (a typo) is listed under *Not known to
-  rapo* so it can be removed.
-* *Text* shows the `.param` text itself, for what the table does not cover.
-* Without *Datasources: Edit* the table is read only.
+* An existing param lists only the parameters that have a value. *Add a parameter* at the bottom of a tab lists the
+  ones of that part that are not shown, with their descriptions, and adds the chosen one with its default.
+* The tables and *Text* are two views of one param: a change in one shows in the other. Saving changes only the lines
+  of the parameters you changed, adds new ones at the end and drops the hidden ones; comments and blank lines stay.
+  *Insert example* on the *Text* tab fills a new param with an example.
+* *Save* goes back to the list, *Apply* (Ctrl+S) stays; leaving with unsaved changes asks first. Saving an existing
+  param renames it, moves it, writes it and its schedule, in that order, as far as each changed. *Check* validates the
+  param without saving and shows what its date tokens expand to now.
+* Without *Datasources: Edit* the editor is read only; *Run history* can still be read.
+* *Clone transfer* in the menu of a param opens a new param that is a copy of it: the text with its comments, the
+  place (the other one when that is not available), the description and the schedule, switched **off** so that the
+  copy does not run with the original; the name gets `_CLONE`. Groups and runs are not copied. It is saved only with
+  *Save* or *Apply*.
+* A job of type TRANSFER keeps its own *Edit param...* dialog, which works while the transfers are switched off.
 ## Logs
 
 Every run keeps its log for the *Run history* dialog, and the param decides where the full log goes:
@@ -129,7 +152,7 @@ maintenance deletes older runs.
 
 There are two ways to start a transfer, and the list shows which one a param uses:
 
-* **Rapo** - *Schedule in rapo...* in the row menu sets the schedule (daily, weekly, monthly or complex, as for a control,
+* **Rapo** - the *Schedule* tab of the editor (*Schedule in rapo* in the row menu opens it) sets the schedule (daily, weekly, monthly or complex, as for a control,
   without cascade) and switches it on or off. The scheduler of the server holding the lease starts the run, with the
   same lease, late-fire tolerance (a fire found more than a minute late is recorded as canceled) and stop/start
   switch as the controls. Nothing else is needed: **do not** also start the param from the crontab.

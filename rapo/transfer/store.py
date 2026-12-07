@@ -443,6 +443,54 @@ def move(name, target, confirm=False):
     logger.info(f'Transfer param {name} moved to the {target}')
 
 
+def has_active_run(name):
+    """Check whether a run of the param waits or runs, on any server."""
+    statement = sa.select(sa.func.count()).select_from(run_table).where(
+        run_table.c.param_name == name, run_table.c.status.in_(ACTIVE))
+    try:
+        return bool(db.execute(statement, as_scalar=True))
+    except sa.exc.DatabaseError as error:
+        _missing_logged(error)
+        return False
+
+
+def rename(old, new):
+    """Call a param another name where it is kept (the file or the row), with
+    its schedule, its runs and their log lines. A param with a run waiting or
+    running is refused, and so is a name in use in either place. The groups
+    and the jobs are the business of their stores. Returns the new name."""
+    old, new = check_name(old), check_name(new)
+    places = exists(old)
+    if not places:
+        raise StoreError(f'Param {old} not found.', 404)
+    if len(places) > 1:
+        raise StoreError(f'Param {old} exists both as a file and in the '
+                         'database: delete one of them.', 409)
+    if new == old:
+        return old
+    # A change of case only would find the file itself on Windows.
+    if exists(new) and new.lower() != old.lower():
+        raise StoreError(f'Param {new} already exists.', 409)
+    if has_active_run(old):
+        raise StoreError(f'Transfer {old} is running or waiting.', 409)
+    if places[0] == FILE:
+        os.replace(file_path(old), file_path(new))
+    else:
+        _execute(param_table.update().where(
+            param_table.c.param_name == old).values(
+            param_name=new, updated_date=now(), updated_by=user()))
+    try:
+        for table in (schedule_table, run_table, log_table):
+            _execute(table.update().where(
+                table.c.param_name == old).values(param_name=new))
+    except StoreError as error:
+        # Without the tables there is no schedule or history to carry.
+        if error.status != 503:
+            raise
+    logger.info(f'Transfer param {old} renamed {new}')
+    return new
+
+
 # The schedules
 
 def read_schedules():

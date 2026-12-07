@@ -267,6 +267,50 @@ def read_transfer_usage():
     return usage
 
 
+def read_transfer_references(name):
+    """Get {'runs': [jobs], 'waits': [jobs]}: the jobs that run the transfer
+    param in a TRANSFER task (any part, a condition too) and those whose
+    RUN_STATUS condition waits for it, by name."""
+    found = {'runs': [], 'waits': []}
+    rows = _execute(sa.select(job_table.c.job_name,
+                              job_table.c.definition).order_by(
+        job_table.c.job_name), as_table=True)
+    for row in rows:
+        try:
+            definition = json.loads(_text(row['definition']))
+        except ValueError:
+            continue
+        for how in definitions.transfer_references(definition, name):
+            found[how].append(row['job_name'])
+    return found
+
+
+def rename_transfer(old, new):
+    """Call the transfer param `old` `new` in every job that runs it or waits
+    for it (a new version of each). Returns the names of the jobs changed."""
+    moment = now()
+    changed = []
+    for row in _execute(sa.select(job_table).order_by(job_table.c.job_name),
+                        as_table=True):
+        try:
+            definition = json.loads(_text(row['definition']))
+        except ValueError:
+            continue
+        if not definitions.rename_transfer(definition, old, new):
+            continue
+        text = definitions.dumps(definition)
+        version = row['version'] + 1
+        _execute(job_table.update().where(
+            job_table.c.job_id == row['job_id']).values(
+            definition=text, version=version, updated_date=moment,
+            updated_by=user()))
+        _add_version(row['job_id'], version, text, row['schedule_config'],
+                     moment)
+        changed.append(row['job_name'])
+        logger.info(f'Transfer {old} renamed {new} in job {row["job_name"]}')
+    return changed
+
+
 def read_job_by_id(job_id):
     """Get the job with its definition (JSON text), None when there is
     none."""

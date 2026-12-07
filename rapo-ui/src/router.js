@@ -114,6 +114,20 @@ const router = createRouter({
       component: () => import(/* webpackChunkName: "transfers" */ "./components/TransfersPage.vue"),
     },
     {
+      name: "edit-transfer",
+      path: "/edit-transfer/:name?",
+      meta: { title: "Transfer", scope: ["datasources", "view"], hideSearch: true },
+      component: () => import(/* webpackChunkName: "transfer-editor" */ "./components/TransferEdit.vue"),
+      props: true,
+      beforeEnter: (to, from, next) => {
+        if (!to.params.name) {
+          next({ path: "/transfers" }); // Redirect to the list if the transfer is undefined
+        } else {
+          next();
+        }
+      },
+    },
+    {
       name: "edit-control",
       path: "/edit-control/:controlId?",
       meta: { title: "Control", scope: ["controls", "view"], hideSearch: true },

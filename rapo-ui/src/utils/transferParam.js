@@ -58,3 +58,6 @@ export function applyParam(lines, items) {
   }
   return out.length ? out.join("\n") + "\n" : "";
 }
+
+// The group of the parameters the catalogue does not know (a typo, a removed one), shown so they can be removed.
+export const UNKNOWN_GROUP = "Not known to rapo";

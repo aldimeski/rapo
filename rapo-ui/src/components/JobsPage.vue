@@ -130,6 +130,10 @@
                       <q-item-section avatar><q-icon name="fas fa-edit" size="xs" /></q-item-section>
                       <q-item-section>{{ $can("jobs", "edit") ? "Edit job" : "Open job" }}</q-item-section>
                     </q-item>
+                    <q-item v-if="$can('jobs', 'edit')" clickable v-close-popup @click="$router.push({ name: 'edit-job', params: { name: 'new' }, query: { clone: row.job_name } })">
+                      <q-item-section avatar><q-icon name="fas fa-clone" size="xs" /></q-item-section>
+                      <q-item-section>Clone job</q-item-section>
+                    </q-item>
                     <q-item clickable v-close-popup :disable="row.running || !$can('jobs', 'operate')" @click="openRunDialog(row)">
                       <q-item-section avatar><q-icon name="fas fa-sliders-h" size="xs" /></q-item-section>
                       <q-item-section>Run with parameters...</q-item-section>

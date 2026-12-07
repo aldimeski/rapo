@@ -2619,7 +2619,99 @@ def get_transfer(name: str):
     planned = transfers.read_schedules().get(answer['param_name'])
     answer['schedule'] = {'config': planned['config'],
                           'enabled': planned['enabled']} if planned else None
+    answer.update(transfer_references(answer['param_name']))
     return answer
+
+
+def transfer_references(name):
+    """What names the param: `groups` it is a step of, `jobs` that run it,
+    `waiting_jobs` and `waiting_workflows` whose condition waits for it, and
+    the `crontab` entries that start it. Parts whose tables are missing are
+    empty."""
+    found = {'groups': [], 'jobs': [], 'waiting_jobs': [],
+             'waiting_workflows': [], 'crontab': []}
+    try:
+        found['groups'] = [
+            {'group_name': item['group_name'], 'position': item['position']}
+            for item in transfer_group_store.read_membership().get(name, [])]
+    except transfer_group_store.StoreError:
+        pass
+    try:
+        references = job_store.read_transfer_references(name)
+        found['jobs'] = references['runs']
+        found['waiting_jobs'] = references['waits']
+        found['waiting_workflows'] = workflow_store.read_transfer_waits(name)
+    except job_store.StoreError:
+        pass
+    found['crontab'] = [
+        {key: entry[key] for key in ('cron', 'command', 'script', 'user')}
+        for entry in transfers.read_crontab() if entry['param'] == name]
+    return found
+
+
+@api.post('/rename-transfer',
+          dependencies=[fastapi.Depends(require_transfers)])
+def rename_transfer(name: str, new_name: str, confirm: bool = False):
+    """Call a param another name, where it is kept. Its schedule, runs and
+    log lines go with it, and so do the groups it is a step of. The jobs that
+    run it and the jobs and workflows whose condition waits for it are
+    changed too (a new version of each): while there are any the rename is
+    refused (`409`, the message names them) until `confirm` is true. A param
+    that the crontab starts is refused (the crontab and its scripts name the
+    file), and so are a transfer running or waiting (or in a group run that
+    is) and a name in use. The answer lists `groups`, `jobs` and `workflows`
+    changed."""
+    name = transfer_answer(transfer_store.check_name, name)
+    new_name = transfer_answer(transfer_store.check_name, new_name)
+    if new_name == name:
+        return {'status': 200, 'param_name': name, 'groups': [], 'jobs': [],
+                'workflows': []}
+    found = transfer_references(name)
+    if found['crontab']:
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail=f'Transfer {name} is started by the crontab, which names '
+                   'its file: rapo does not change the crontab or its '
+                   'scripts, so it is not renamed.')
+    if transfers.busy(name) or transfer_groups.in_group_now(name):
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail=f'Transfer {name} is running or waiting, or a step of a '
+                   'group that is.')
+    users = sorted(set(found['jobs']) | set(found['waiting_jobs']))
+    waiting = found['waiting_workflows']
+    if (users or waiting) and not confirm:
+        named = []
+        if users:
+            named.append(f'the job{"" if len(users) == 1 else "s"} '
+                         f'{", ".join(users)}')
+        if waiting:
+            named.append(f'the workflow{"" if len(waiting) == 1 else "s"} '
+                         f'{", ".join(waiting)}')
+        raise fastapi.HTTPException(
+            status_code=409,
+            detail=f'Transfer {name} is named by {" and ".join(named)}: '
+                   'confirm to rename it there too.')
+    renamed = transfer_answer(transfer_store.rename, name, new_name)
+    groups = transfer_answer(transfer_group_store.rename_param, name, renamed)
+    jobs, workflows = [], []
+    try:
+        jobs = job_store.rename_transfer(name, renamed)
+        workflows = workflow_store.rename_transfer(name, renamed)
+    except job_store.StoreError as error:
+        # The job tables may be missing; nothing names the param then.
+        if error.status != 503:
+            raise fastapi.HTTPException(status_code=error.status,
+                                        detail=str(error))
+    transfers.invalidate()
+    transfer_groups.invalidate()
+    scheduler.refresh()
+    if jobs or workflows:
+        job_scheduler.refresh()
+        events.poke_jobs()
+    events.poke()
+    return {'status': 200, 'param_name': renamed, 'groups': groups,
+            'jobs': jobs, 'workflows': workflows}
 
 
 @api.post('/validate-transfer',
@@ -3092,13 +3184,20 @@ def save_job(data: dict = fastapi.Body(...)):
     `description`, `notify_email`, `status` ('Y' on, 'N' off) and `schedule`
     (the units of `save-job-schedule`, null for none); what is not given
     stays. `create` refuses an existing name. A change of the
-    definition makes a new version. Saving SQL needs Free SQL."""
+    definition makes a new version. Saving SQL needs Free SQL.
+
+    A new job cloned from another (`create` with `clone_from`, the name of
+    that job) takes the secret values it sends back masked from that job, so
+    they never pass through the browser."""
     name = job_answer(job_store.check_name, data.get('name'))
     stored = job_answer(job_store.read_job, name)
+    source = stored
+    if not stored and data.get('create') and data.get('clone_from'):
+        source = job_answer(job_store.get_job, data['clone_from'])
     try:
         definition = job_definition.normalize(data.get('definition'))
         definition = job_definition.restore_secrets(
-            definition, json.loads(stored['definition']) if stored
+            definition, json.loads(source['definition']) if source
             else None)
     except job_definition.DefinitionError as error:
         raise fastapi.HTTPException(status_code=422, detail=str(error))

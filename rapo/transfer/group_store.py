@@ -395,6 +395,26 @@ def remove_param(param_name):
     return changed
 
 
+def rename_param(old, new):
+    """Call the param `old` `new` in the groups that have it and in the steps
+    of their runs. Returns the names of the groups changed. A silent no-op
+    while the tables are missing."""
+    try:
+        groups = [group['group_name'] for group in read_groups()
+                  if old in group['members']]
+        _execute(member_table.update().where(
+            member_table.c.param_name == old).values(param_name=new))
+        _execute(step_table.update().where(
+            step_table.c.param_name == old).values(param_name=new))
+    except StoreError as error:
+        if error.status == 503:
+            return []
+        raise
+    for name in groups:
+        logger.info(f'Transfer {old} renamed {new} in group {name}')
+    return groups
+
+
 # The runs
 
 def add_run(group, trigger, scheduled_time=None, requested_by=None,

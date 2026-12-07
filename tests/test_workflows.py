@@ -508,3 +508,46 @@ class RenameJobTests(StoreCase):
         flow_row = workflow_store.read_workflow('nightly')
         condition = json.loads(flow_row['definition'])['condition']
         self.assertEqual(condition['targets'][0]['name'], 'ingest')
+
+
+class RenameTransferTests(StoreCase):
+    @staticmethod
+    def waiting(param):
+        return {'kind': 'RUN_STATUS', 'targets': [
+            {'type': 'transfer', 'name': param,
+             'window': {'kind': 'today'}}]}
+
+    def test_jobs_and_workflows_follow_the_param(self):
+        transfer = {'type': 'TRANSFER', 'param': 'daily'}
+        store.save_job('copy', {'main': transfer, 'post': dict(transfer)},
+                       ctx=context())
+        store.save_job('wait', {'main': {'type': 'SQL', 'text': 'select 1'},
+                                'condition': self.waiting('daily')},
+                       ctx=context())
+        store.save_job('other', {'main': {'type': 'TRANSFER',
+                                          'param': 'weekly'}},
+                       ctx=context())
+        self.save('nightly', flow('load', condition=self.waiting('daily')))
+        self.assertEqual(store.read_transfer_references('daily'),
+                         {'runs': ['copy'], 'waits': ['wait']})
+        self.assertEqual(workflow_store.read_transfer_waits('daily'),
+                         ['nightly'])
+
+        self.assertEqual(store.rename_transfer('daily', 'day'),
+                         ['copy', 'wait'])
+        self.assertEqual(workflow_store.rename_transfer('daily', 'day'),
+                         ['nightly'])
+        copy = store.read_job('copy')
+        definition = json.loads(copy['definition'])
+        self.assertEqual((definition['main']['param'],
+                          definition['post']['param'], copy['version']),
+                         ('day', 'day', 2))
+        wait = json.loads(store.read_job('wait')['definition'])
+        self.assertEqual(wait['condition']['targets'][0]['name'], 'day')
+        self.assertEqual(store.read_job('other')['version'], 1)
+        flow_row = workflow_store.read_workflow('nightly')
+        self.assertEqual(flow_row['version'], 2)
+        self.assertEqual(json.loads(flow_row['definition'])['condition']
+                         ['targets'][0]['name'], 'day')
+        self.assertEqual(store.read_transfer_references('daily'),
+                         {'runs': [], 'waits': []})

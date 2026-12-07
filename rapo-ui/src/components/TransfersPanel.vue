@@ -44,7 +44,7 @@
         <q-btn v-if="data && data.crontab_scan && data.crontab_supported" flat dense no-caps icon="fas fa-sync" label="Rescan crontab" :loading="rescanning" @click="load(true)">
           <q-tooltip>Read the crontab of the server user again and look into the scripts it runs</q-tooltip>
         </q-btn>
-        <q-btn v-if="$can('datasources', 'edit')" color="teal" no-caps icon="fas fa-plus" label="New transfer" @click="openEdit(null)" />
+        <q-btn v-if="$can('datasources', 'edit')" color="teal" no-caps icon="fas fa-plus" label="New transfer" :to="{ name: 'edit-transfer', params: { name: 'new' } }" />
       </div>
       <q-separator v-show="sub === 'transfers'" />
 
@@ -73,7 +73,8 @@
         <tbody v-else>
           <tr v-for="row in rows" :key="row.param_name">
             <td>
-              <span class="text-weight-bold text-blue-grey-9">{{ row.param_name }}</span>
+              <router-link v-if="row.source !== 'external' && row.source !== 'both'" :to="editRoute(row)" class="param-link text-weight-bold text-blue-grey-9">{{ row.param_name }}</router-link>
+              <span v-else class="text-weight-bold text-blue-grey-9">{{ row.param_name }}</span>
               <div v-if="row.description" class="text-grey-7 text-caption">{{ row.description }}</div>
             </td>
             <td>
@@ -155,15 +156,19 @@
               <q-btn aria-label="More" size="sm" color="grey-7" round flat icon="fas fa-ellipsis-v" :disable="row.source === 'external'">
                 <q-menu>
                   <q-list dense class="text-no-wrap">
-                    <q-item clickable v-close-popup @click="openEdit(row)">
+                    <q-item clickable v-close-popup :disable="row.source === 'both'" :to="editRoute(row)">
                       <q-item-section avatar><q-icon name="fas fa-edit" size="xs" /></q-item-section>
                       <q-item-section>{{ $can("datasources", "edit") ? "Edit param" : "Open param" }}</q-item-section>
                     </q-item>
-                    <q-item v-if="$can('datasources', 'edit')" clickable v-close-popup :disable="row.source === 'both'" @click="openSchedule(row)">
-                      <q-item-section avatar><q-icon name="fas fa-clock" size="xs" /></q-item-section>
-                      <q-item-section>Schedule in rapo...</q-item-section>
+                    <q-item v-if="$can('datasources', 'edit')" clickable v-close-popup :disable="row.source === 'both'" :to="{ name: 'edit-transfer', params: { name: 'new' }, query: { clone: row.param_name } }">
+                      <q-item-section avatar><q-icon name="fas fa-clone" size="xs" /></q-item-section>
+                      <q-item-section>Clone transfer</q-item-section>
                     </q-item>
-                    <q-item clickable v-close-popup @click="openRuns(row)">
+                    <q-item v-if="$can('datasources', 'edit')" clickable v-close-popup :disable="row.source === 'both'" :to="editRoute(row, 'schedule')">
+                      <q-item-section avatar><q-icon name="fas fa-clock" size="xs" /></q-item-section>
+                      <q-item-section>Schedule in rapo</q-item-section>
+                    </q-item>
+                    <q-item clickable v-close-popup :disable="row.source === 'both'" :to="editRoute(row, 'runs')">
                       <q-item-section avatar><q-icon name="fas fa-history" size="xs" /></q-item-section>
                       <q-item-section>Run history</q-item-section>
                     </q-item>
@@ -189,9 +194,7 @@
         </tbody>
       </q-markup-table>
 
-    <transfer-edit-dialog v-if="sub === 'transfers'" v-model="editOpen" :name="editName" :param-dir="data && data.param_dir" :database-available="!data || data.database_available" @saved="load()" />
-    <transfer-schedule-dialog v-if="sub === 'transfers'" v-model="scheduleOpen" :row="scheduleRow" @saved="load()" />
-    <transfer-runs-dialog v-if="sub === 'transfers'" v-model="runsOpen" :name="runsName" />
+    <transfer-runs-dialog v-if="sub === 'transfers'" v-model="runsOpen" :name="runsName" @changed="load()" />
   </div>
 </template>
 
@@ -199,10 +202,8 @@
 import DateTimeText from "./DateTimeText.vue";
 import LoadErrorNotice from "./LoadErrorNotice.vue";
 import SkeletonRows from "./SkeletonRows.vue";
-import TransferEditDialog from "./TransferEditDialog.vue";
 import TransferGroupsPanel from "./TransferGroupsPanel.vue";
 import TransferRunsDialog from "./TransferRunsDialog.vue";
-import TransferScheduleDialog from "./TransferScheduleDialog.vue";
 import { api, notifyError } from "../api";
 import { ACTIVE_RUN_STATUSES, runStatus, schedulerState } from "../constants";
 import { describeSchedule } from "../utils/schedule";
@@ -219,7 +220,7 @@ const SOURCES = {
 };
 
 export default {
-  components: { DateTimeText, LoadErrorNotice, SkeletonRows, TransferEditDialog, TransferGroupsPanel, TransferRunsDialog, TransferScheduleDialog },
+  components: { DateTimeText, LoadErrorNotice, SkeletonRows, TransferGroupsPanel, TransferRunsDialog },
   data() {
     return {
       data: null,
@@ -229,10 +230,6 @@ export default {
       rescanning: false,
       search: "",
       filter: "all",
-      editOpen: false,
-      editName: null,
-      scheduleOpen: false,
-      scheduleRow: null,
       runsOpen: false,
       runsName: null,
     };
@@ -360,13 +357,9 @@ export default {
         this.rescanning = false;
       }
     },
-    openEdit(row) {
-      this.editName = row ? row.param_name : null;
-      this.editOpen = true;
-    },
-    openSchedule(row) {
-      this.scheduleRow = row;
-      this.scheduleOpen = true;
+    // The editor of the param, on a tab of it.
+    editRoute(row, tab = null) {
+      return { name: "edit-transfer", params: { name: row.param_name }, query: tab ? { tab } : {} };
     },
     openRuns(row) {
       this.runsName = row.param_name;
@@ -468,6 +461,12 @@ export default {
 </script>
 
 <style scoped>
+.param-link {
+  text-decoration: none;
+}
+.param-link:hover {
+  text-decoration: underline;
+}
 .fill-panel {
   flex: 1 1 0;
   min-height: 0;

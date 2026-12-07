@@ -433,6 +433,50 @@ def rename_job(old, new):
     return changed
 
 
+def read_transfer_waits(name):
+    """Get the names of the workflows whose condition waits for the transfer
+    param."""
+    found = []
+    for row in _execute(sa.select(workflow_table.c.workflow_name,
+                                  workflow_table.c.definition).order_by(
+            workflow_table.c.workflow_name), as_table=True):
+        try:
+            definition = json.loads(_text(row['definition']))
+        except ValueError:
+            continue
+        if definitions.transfer_references(definition, name):
+            found.append(row['workflow_name'])
+    return found
+
+
+def rename_transfer(old, new):
+    """Call the transfer param `old` `new` in the conditions of the workflows
+    that wait for it (a new version of each). Returns the names of the
+    workflows changed."""
+    moment = now()
+    changed = []
+    for row in _execute(sa.select(workflow_table).order_by(
+            workflow_table.c.workflow_name), as_table=True):
+        try:
+            definition = json.loads(_text(row['definition']))
+        except ValueError:
+            continue
+        if not definitions.rename_transfer(definition, old, new):
+            continue
+        text = definitions.dumps(definition)
+        version = row['version'] + 1
+        _execute(workflow_table.update().where(
+            workflow_table.c.workflow_id == row['workflow_id']).values(
+            definition=text, version=version, updated_date=moment,
+            updated_by=user()))
+        _add_version(row['workflow_id'], version, text,
+                     row['schedule_config'], moment)
+        changed.append(row['workflow_name'])
+        logger.info(f'Transfer {old} renamed {new} in workflow '
+                    f'{row["workflow_name"]}')
+    return changed
+
+
 # The runs
 
 def add_run(workflow, trigger, scheduled_time=None, requested_by=None,

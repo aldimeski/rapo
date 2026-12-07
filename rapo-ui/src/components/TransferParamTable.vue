@@ -15,7 +15,7 @@
       </thead>
       <tbody>
         <template v-for="(row, index) in rows" :key="row.name">
-          <tr v-if="index === 0 || rows[index - 1].meta.group !== row.meta.group" class="param-group">
+          <tr v-if="!group && (index === 0 || rows[index - 1].meta.group !== row.meta.group)" class="param-group">
             <td :colspan="editable ? 3 : 2">{{ row.meta.group }}</td>
           </tr>
           <tr :class="{ 'param-ignored': row.ignored }">
@@ -79,7 +79,7 @@
           </tr>
         </template>
         <tr v-if="!rows.length">
-          <td :colspan="editable ? 3 : 2" class="text-grey-7 text-center">No parameter has a value</td>
+          <td :colspan="editable ? 3 : 2" class="text-grey-7 text-center">{{ group ? "No parameter of this part has a value" : "No parameter has a value" }}</td>
         </tr>
       </tbody>
     </table>
@@ -89,7 +89,7 @@
         <q-menu v-if="hidden.length" anchor="top left" self="bottom left" style="max-height: 50vh">
           <q-list dense style="min-width: 320px">
             <template v-for="(item, index) in hidden" :key="item.name">
-              <q-item-label v-if="index === 0 || hidden[index - 1].group !== item.group" header class="q-py-xs">{{ item.group }}</q-item-label>
+              <q-item-label v-if="!group && (index === 0 || hidden[index - 1].group !== item.group)" header class="q-py-xs">{{ item.group }}</q-item-label>
               <q-item clickable v-close-popup @click="add(item)">
                 <q-item-section>
                   <q-item-label class="text-mono">{{ item.name }}</q-item-label>
@@ -105,6 +105,8 @@
 </template>
 
 <script>
+import { UNKNOWN_GROUP } from "../utils/transferParam";
+
 // The parameters of a transfer as a table of Parameter and Value, the way the Configuration tab of Instance details
 // lists the options of rapo.ini. The description of a parameter shows above its name. modelValue is the shown
 // parameters [{name, value}]; the ones of the catalogue that are not in it wait behind "Add a parameter", and "-"
@@ -117,6 +119,9 @@ export default {
     editable: { type: Boolean, default: true },
     // Where the param is kept, "file" or "db": a parameter only a param in the database can have is left out of a file.
     storage: { type: String, default: null },
+    // Only the parameters of this group of the catalogue (a tab of the transfer editor); UNKNOWN_GROUP holds those
+    // the catalogue does not know.
+    group: { type: String, default: null },
   },
   emits: ["update:modelValue"],
   computed: {
@@ -126,14 +131,14 @@ export default {
     rows() {
       const values = new Map(this.modelValue.map((item) => [item.name, item.value]));
       return this.modelValue
-        .map((item) => ({ ...item, meta: this.known.get(item.name) || { group: "Not known to rapo", description: "Not a parameter rapo reads: a typo or a removed one", index: 999 } }))
-        .filter((row) => this.fits(row.meta))
+        .map((item) => ({ ...item, meta: this.known.get(item.name) || { group: UNKNOWN_GROUP, description: "Not a parameter rapo reads: a typo or a removed one", index: 999 } }))
+        .filter((row) => this.fits(row.meta) && (!this.group || row.meta.group === this.group))
         .map((row) => ({ ...row, ignored: !!row.meta.ignored_when && values.get(row.meta.ignored_when[0]) === row.meta.ignored_when[1] }))
         .sort((a, b) => a.meta.index - b.meta.index);
     },
     hidden() {
       const shown = new Set(this.modelValue.map((item) => item.name));
-      return this.catalogue.filter((item) => !shown.has(item.name) && this.fits(item));
+      return this.catalogue.filter((item) => !shown.has(item.name) && this.fits(item) && (!this.group || item.group === this.group));
     },
   },
   methods: {

@@ -547,6 +547,51 @@ def rename_target(condition, kind, old, new):
     return found
 
 
+def _walk(value):
+    """Yield every object in a definition, nested ones too."""
+    if isinstance(value, dict):
+        yield value
+        for item in value.values():
+            yield from _walk(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _walk(item)
+
+
+def transfer_references(definition, name):
+    """Get how a job or workflow definition names the transfer param: a set
+    of 'runs' (a TRANSFER task of it, in any part or condition) and 'waits'
+    (a target of a RUN_STATUS condition)."""
+    found = set()
+    for item in _walk(definition):
+        if item.get('type') == 'TRANSFER' \
+                and str(item.get('param') or '').strip() == name:
+            found.add('runs')
+        if item.get('kind') == 'RUN_STATUS' \
+                and isinstance(item.get('targets'), list) \
+                and any(isinstance(target, dict)
+                        and target.get('type') == 'transfer'
+                        and str(target.get('name') or '').strip() == name
+                        for target in item['targets']):
+            found.add('waits')
+    return found
+
+
+def rename_transfer(definition, old, new):
+    """Call the transfer param `old` `new` in its TRANSFER tasks and in the
+    RUN_STATUS conditions that wait for it, in place. Returns whether there
+    was one."""
+    found = False
+    for item in list(_walk(definition)):
+        if item.get('type') == 'TRANSFER' \
+                and str(item.get('param') or '').strip() == old:
+            item['param'] = new
+            found = True
+        if rename_target(item, 'transfer', old, new):
+            found = True
+    return found
+
+
 def _check_condition(condition, ctx, problems, check_paths, kinds=None,
                      label='Condition'):
     if not isinstance(condition, dict):
