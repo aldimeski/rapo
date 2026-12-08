@@ -128,6 +128,20 @@ const router = createRouter({
       },
     },
     {
+      name: "edit-transfer-group",
+      path: "/edit-transfer-group/:name?",
+      meta: { title: "Group of transfers", scope: ["datasources", "view"], hideSearch: true },
+      component: () => import(/* webpackChunkName: "transfer-group-editor" */ "./components/TransferGroupEdit.vue"),
+      props: true,
+      beforeEnter: (to, from, next) => {
+        if (!to.params.name) {
+          next({ path: "/transfers", query: { sub: "groups" } }); // Redirect to the list if the group is undefined
+        } else {
+          next();
+        }
+      },
+    },
+    {
       name: "edit-control",
       path: "/edit-control/:controlId?",
       meta: { title: "Control", scope: ["controls", "view"], hideSearch: true },

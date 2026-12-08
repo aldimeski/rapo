@@ -115,7 +115,6 @@
       </tbody>
     </q-markup-table>
 
-    <transfer-group-edit-dialog v-model="editOpen" :group="editGroup" :transfers="transferNames" @saved="saved" />
     <transfer-group-runs-dialog v-model="runsOpen" :name="runsName" @changed="load()" />
   </div>
 </template>
@@ -124,7 +123,6 @@
 import DateTimeText from "./DateTimeText.vue";
 import LoadErrorNotice from "./LoadErrorNotice.vue";
 import SkeletonRows from "./SkeletonRows.vue";
-import TransferGroupEditDialog from "./TransferGroupEditDialog.vue";
 import TransferGroupRunsDialog from "./TransferGroupRunsDialog.vue";
 import { api, notifyError } from "../api";
 import { runStatus } from "../constants";
@@ -140,14 +138,10 @@ const OVERLAP_TEXT = {
 
 // The groups of transfers: a group runs its transfers one after another, in its order, by a schedule of its own.
 export default {
-  components: { DateTimeText, LoadErrorNotice, SkeletonRows, TransferGroupEditDialog, TransferGroupRunsDialog },
-  props: {
-    // The names of the transfers a group can have.
-    transferNames: { type: Array, default: () => [] },
-  },
+  components: { DateTimeText, LoadErrorNotice, SkeletonRows, TransferGroupRunsDialog },
   emits: ["changed"],
   data() {
-    return { groups: null, loadError: null, unavailable: false, search: "", editOpen: false, editGroup: null, runsOpen: false, runsName: null };
+    return { groups: null, loadError: null, unavailable: false, search: "", runsOpen: false, runsName: null };
   },
   computed: {
     rows() {
@@ -183,13 +177,9 @@ export default {
         }
       }
     },
-    saved() {
-      this.load();
-      this.$emit("changed");
-    },
+    // The editor of the group, a page; a new group when row is null.
     openEdit(row) {
-      this.editGroup = row;
-      this.editOpen = true;
+      this.$router.push({ name: "edit-transfer-group", params: { name: row ? row.group_name : "new" } });
     },
     openRuns(row) {
       this.runsName = row ? row.group_name : null;

@@ -18,7 +18,7 @@
       </q-tab>
     </q-tabs>
     <q-separator v-if="data" />
-    <transfer-groups-panel v-if="data && sub === 'groups'" :transfer-names="transferNames" @changed="load()" />
+    <transfer-groups-panel v-if="data && sub === 'groups'" @changed="load()" />
 
     <q-banner v-if="sub === 'transfers' && data && !data.param_dir" dense class="bg-amber-1 text-amber-10 q-ma-sm">
       <template v-slot:avatar><q-icon name="fas fa-exclamation-triangle" color="amber-8" size="xs" /></template>
@@ -168,7 +168,7 @@
                       <q-item-section avatar><q-icon name="fas fa-clock" size="xs" /></q-item-section>
                       <q-item-section>Schedule in rapo</q-item-section>
                     </q-item>
-                    <q-item clickable v-close-popup :disable="row.source === 'both'" :to="editRoute(row, 'runs')">
+                    <q-item clickable v-close-popup @click="openRuns(row)">
                       <q-item-section avatar><q-icon name="fas fa-history" size="xs" /></q-item-section>
                       <q-item-section>Run history</q-item-section>
                     </q-item>
@@ -237,10 +237,6 @@ export default {
   computed: {
     allRows() {
       return this.data ? this.data.params : [];
-    },
-    // The transfers a group can have: those rapo can run.
-    transferNames() {
-      return this.allRows.filter((row) => row.source !== "external").map((row) => row.param_name);
     },
     // The groups the transfers are in, counted once.
     groupCount() {

@@ -83,8 +83,9 @@ Optional: `SftpPort`, `SftpStrictHostKey`, `SizeCheckDelay`, `NotificationPort`.
 
 ## The param editor
 
-A click on the name of a param in the list (or *New transfer*, *Edit param*, *Schedule in rapo* and *Run history* in its
-menu) opens the editor of the param, a page with tabs, like the editor of a job:
+A click on the name of a param in the list (or *New transfer*, *Edit param* and *Schedule in rapo* in its menu) opens
+the editor of the param, a page with tabs, like the editor of a job. *Run history* in the menu (and a click on the status
+of the last run) opens the runs in a dialog over the list, as before.
 
 | Tab | What it holds |
 |---|---|

@@ -9,8 +9,8 @@ the new source and restarts the server (see the [migration instructions](README.
 ### Transfers
 
 1. **The editor of a param is a page.** A click on the name of a param in the list of the transfers opens it
-   (`/edit-transfer/<name>`), as a job opens; *New transfer* and the items *Edit param*, *Schedule in rapo* and *Run
-   history* of the row menu open it too, on their tab. It has the tabs:
+   (`/edit-transfer/<name>`), as a job opens; *New transfer* and the items *Edit param* and *Schedule in rapo* of the
+   row menu open it too, on their tab (*Run history* of the menu still opens the runs in a dialog). It has the tabs:
    - **General**: the name, where the param is kept (*File in param_dir* or *Database*), the description (database
      params), the parameters rapo does not know, and what names the param (groups, jobs, workflows, the crontab).
    - **Source**, **SFTP**, **Filter**, **Checks**, **Compression**, **Archive**, **Log**, **Notification**: the
@@ -23,6 +23,11 @@ the new source and restarts the server (see the [migration instructions](README.
    *Save*, *Apply* (Ctrl+S), *Check* and *Cancel* work as in the other editors, and leaving with unsaved changes asks
    first. The dialog of the schedule is gone; a job of type TRANSFER keeps its *Edit param...* dialog, which works while
    the transfers are switched off.
+1. **The editor of a group of transfers is a page.** A click on the name of a group (or *New group*, *Edit group*)
+   opens it (`/edit-transfer-group/<name>`) instead of a dialog, with the tabs **General** (name for a new group,
+   description, *On*, overlap, e-mail on failure), **Transfers** (the order, add, take out; a click on a transfer opens
+   its editor), **Schedule** and **Run history** (saved group only). *Run history* of the row menu still opens the runs
+   in a dialog.
 1. **Moving from the editor.** Changing *Kept in* on the *General* tab and saving moves the param, with the same check
    and warning as *Move to the database* / *Move to a file* of the row menu.
 1. **Renaming a param.** The name on the *General* tab can be changed. The schedule, the runs and their log lines go
@@ -63,6 +68,8 @@ the new source and restarts the server (see the [migration instructions](README.
    `TransferRunsView.vue`, used by the dialogs and by the tabs of the editors.
 1. `TransferEdit.vue` is the editor page of a param; `TransferParamTable.vue` can show one group of the catalogue.
    `TransferScheduleDialog.vue` is removed.
+1. `TransferGroupEdit.vue` is the editor page of a group, `TransferGroupRunsView.vue` the body of its runs dialog and of
+   its *Run history* tab; `TransferGroupEditDialog.vue` is removed.
 1. The rename: `store.rename` and `has_active_run` (`rapo/transfer/store.py`), `group_store.rename_param`,
    `job store.rename_transfer` / `read_transfer_references`, `workflow_store.rename_transfer` /
    `read_transfer_waits`, `definition.transfer_references` / `rename_transfer`, with tests.

@@ -16,7 +16,20 @@ off together with the transfers (`[TRANSFER] enabled`).
 | **Overlap**      | What a start does while the group still runs: `skip` (the default), `queue` or `allow` - see below                       |
 | **E-mail**       | The address of the mail on failure; empty: `[JOBS] default_email`                                                         |
 
-The **order** is changed in the editor with the arrows next to each transfer, and a transfer is added or taken out there.
+A click on the name of a group (or *New group*, or *Edit group* in its menu) opens the **editor** of the group, a page
+(`/edit-transfer-group/<name>`) like the editor of a job, with the tabs:
+
+| Tab | What it holds |
+|---|---|
+| **General** | The name (for a new group only), the description, *On*, the overlap and the e-mail on failure |
+| **Transfers** | The transfers in the order they are run: the arrows move one, `-` takes it out, *Add a transfer* adds one at the end. A click on a name opens the editor of that transfer; a transfer that is not there any more is marked and must be taken out |
+| **Schedule** | *Scheduled in rapo* and the schedule |
+| **Run history** | The runs of the saved group with their steps and the log, reloaded while the tab is open |
+
+*Save* goes back to the groups, *Apply* (Ctrl+S) stays; leaving with unsaved changes asks first. Without *Datasources:
+Edit* the editor is read only, and *Run history* can still be read. *Run history* in the menu of a group (and a click on
+the status of its last run) opens the runs in a dialog over the list.
+
 A run uses the order and the transfers the group had when the run was started.
 
 ## How a group runs
